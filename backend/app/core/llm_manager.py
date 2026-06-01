@@ -17,13 +17,13 @@ class LLMManager:
         """初始化 LLM 提供商"""
         if settings.OPENAI_API_KEY:
             self.providers["openai"] = {
-                "models": ["gpt-4o", "gpt-4", "gpt-3.5-turbo"],
+                "models": settings.OPENAI_MODELS,
             }
             logger.info("OpenAI provider initialized")
 
         if settings.ANTHROPIC_API_KEY:
             self.providers["anthropic"] = {
-                "models": ["claude-sonnet-4-20250514", "claude-3-opus-20240229"],
+                "models": settings.ANTHROPIC_MODELS,
             }
             logger.info("Anthropic provider initialized")
 

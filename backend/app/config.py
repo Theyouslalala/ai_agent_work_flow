@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = None
     ANTHROPIC_API_KEY: Optional[str] = None
 
+    # LLM 模型配置
+    OPENAI_MODELS: List[str] = ["gpt-4o", "gpt-4", "gpt-3.5-turbo"]
+    ANTHROPIC_MODELS: List[str] = ["claude-sonnet-4-20250514", "claude-3-opus-20240229"]
+
     # 应用配置
     SECRET_KEY: str = ""  # 必须在 .env 中设置
     DEBUG: bool = False  # 默认关闭，开发环境通过 .env 开启
