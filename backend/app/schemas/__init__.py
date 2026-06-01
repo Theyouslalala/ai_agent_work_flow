@@ -26,6 +26,12 @@ from app.schemas.history import (
     HistoryResponse,
     HistoryList,
 )
+from app.schemas.prompt import (
+    PromptCreate,
+    PromptUpdate,
+    PromptResponse,
+    PromptList,
+)
 
 __all__ = [
     "WorkflowCreate",
@@ -48,4 +54,8 @@ __all__ = [
     "LLMChatResponse",
     "HistoryResponse",
     "HistoryList",
+    "PromptCreate",
+    "PromptUpdate",
+    "PromptResponse",
+    "PromptList",
 ]
