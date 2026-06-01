@@ -1,6 +1,6 @@
 from typing import Optional, Dict, Any, List, Set
 from enum import Enum
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ConfigDict
 from app.core.agent_engine import agent_engine, AgentConfig, AgentType, AgentResult
 from loguru import logger
 import asyncio
@@ -34,11 +34,13 @@ class NodeDefinition(BaseModel):
 
 class EdgeDefinition(BaseModel):
     """边定义"""
+    model_config = ConfigDict(populate_by_name=True)
+
     id: str
     source: str
     target: str
-    source_handle: Optional[str] = None
-    target_handle: Optional[str] = None
+    source_handle: Optional[str] = Field(None, alias="sourceHandle")
+    target_handle: Optional[str] = Field(None, alias="targetHandle")
 
 
 class WorkflowDefinition(BaseModel):
