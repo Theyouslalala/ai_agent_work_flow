@@ -26,9 +26,13 @@ class WorkflowService:
             description=workflow.description,
             definition=definition_dict,
         )
-        self.db.add(db_workflow)
-        self.db.commit()
-        self.db.refresh(db_workflow)
+        try:
+            self.db.add(db_workflow)
+            self.db.commit()
+            self.db.refresh(db_workflow)
+        except Exception:
+            self.db.rollback()
+            raise
         return db_workflow
 
     def update_workflow(self, workflow_id: int, workflow: WorkflowUpdate) -> Optional[Workflow]:
@@ -38,25 +42,31 @@ class WorkflowService:
 
         update_data = workflow.model_dump(exclude_unset=True)
 
-        # Convert definition schema to dict if present
         if "definition" in update_data and update_data["definition"] is not None:
-            # If definition is a WorkflowDefinition schema object, convert it
             if hasattr(update_data["definition"], "model_dump"):
                 update_data["definition"] = update_data["definition"].model_dump()
 
         for key, value in update_data.items():
             setattr(db_workflow, key, value)
 
-        self.db.commit()
-        self.db.refresh(db_workflow)
+        try:
+            self.db.commit()
+            self.db.refresh(db_workflow)
+        except Exception:
+            self.db.rollback()
+            raise
         return db_workflow
 
     def delete_workflow(self, workflow_id: int) -> bool:
         db_workflow = self.get_workflow(workflow_id)
         if db_workflow is None:
             return False
-        self.db.delete(db_workflow)
-        self.db.commit()
+        try:
+            self.db.delete(db_workflow)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         return True
 
     async def execute_workflow(self, workflow_id: int, input_data: Any) -> Any:
@@ -67,9 +77,6 @@ class WorkflowService:
         if db_workflow.definition is None:
             raise ValueError(f"Workflow {workflow_id} has no definition")
 
-        # Load definition into the workflow engine
         workflow_engine.load_workflow(workflow_id, db_workflow.definition)
-
-        # Execute the workflow
         result = await workflow_engine.execute_workflow(workflow_id, input_data)
         return result

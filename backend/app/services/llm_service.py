@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from app.models.llm import LLMConfig
 from app.schemas.llm import LLMConfigCreate, LLMConfigUpdate, LLMChatRequest
 from app.core.llm_manager import llm_manager
-from loguru import logger
 
 
 class LLMService:
@@ -23,9 +22,13 @@ class LLMService:
             api_key=config.api_key,
             config=config.config,
         )
-        self.db.add(db_config)
-        self.db.commit()
-        self.db.refresh(db_config)
+        try:
+            self.db.add(db_config)
+            self.db.commit()
+            self.db.refresh(db_config)
+        except Exception:
+            self.db.rollback()
+            raise
         return db_config
 
     def update_config(self, config_id: int, config: LLMConfigUpdate) -> Optional[LLMConfig]:
@@ -37,30 +40,34 @@ class LLMService:
         for key, value in update_data.items():
             setattr(db_config, key, value)
 
-        self.db.commit()
-        self.db.refresh(db_config)
+        try:
+            self.db.commit()
+            self.db.refresh(db_config)
+        except Exception:
+            self.db.rollback()
+            raise
         return db_config
 
     def delete_config(self, config_id: int) -> bool:
         db_config = self.get_config(config_id)
         if db_config is None:
             return False
-        self.db.delete(db_config)
-        self.db.commit()
+        try:
+            self.db.delete(db_config)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         return True
 
     async def chat(self, request: LLMChatRequest) -> Dict[str, Any]:
-        # Look up provider from DB by matching the model name
         db_config = (
             self.db.query(LLMConfig)
             .filter(LLMConfig.model == request.model)
             .first()
         )
 
-        if db_config is None:
-            raise ValueError(f"No LLM config found for model: {request.model}")
-
-        provider = db_config.provider
+        provider = db_config.provider if db_config else "openai"
 
         result = await llm_manager.chat(
             provider=provider,

@@ -26,9 +26,13 @@ class AgentService:
             type=agent.type,
             config=config_dict,
         )
-        self.db.add(db_agent)
-        self.db.commit()
-        self.db.refresh(db_agent)
+        try:
+            self.db.add(db_agent)
+            self.db.commit()
+            self.db.refresh(db_agent)
+        except Exception:
+            self.db.rollback()
+            raise
         return db_agent
 
     def update_agent(self, agent_id: int, agent: AgentUpdate) -> Optional[Agent]:
@@ -38,7 +42,6 @@ class AgentService:
 
         update_data = agent.model_dump(exclude_unset=True)
 
-        # Convert config schema to dict if present
         if "config" in update_data and update_data["config"] is not None:
             if hasattr(update_data["config"], "model_dump"):
                 update_data["config"] = update_data["config"].model_dump()
@@ -46,16 +49,24 @@ class AgentService:
         for key, value in update_data.items():
             setattr(db_agent, key, value)
 
-        self.db.commit()
-        self.db.refresh(db_agent)
+        try:
+            self.db.commit()
+            self.db.refresh(db_agent)
+        except Exception:
+            self.db.rollback()
+            raise
         return db_agent
 
     def delete_agent(self, agent_id: int) -> bool:
         db_agent = self.get_agent(agent_id)
         if db_agent is None:
             return False
-        self.db.delete(db_agent)
-        self.db.commit()
+        try:
+            self.db.delete(db_agent)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
         return True
 
     async def execute_agent(self, agent_id: int, input_data: Any) -> Any:
@@ -63,11 +74,15 @@ class AgentService:
         if db_agent is None:
             raise ValueError(f"Agent {agent_id} not found")
 
-        # Build AgentConfig from DB record
         config_data = db_agent.config or {}
+        try:
+            agent_type = AgentType(db_agent.type)
+        except ValueError:
+            raise ValueError(f"Unknown agent type: {db_agent.type}")
+
         agent_config = AgentConfig(
             name=db_agent.name,
-            type=AgentType(db_agent.type),
+            type=agent_type,
             model=config_data.get("model"),
             system_prompt=config_data.get("system_prompt"),
             tools=config_data.get("tools"),
@@ -76,7 +91,6 @@ class AgentService:
             temperature=config_data.get("temperature", 0.7),
         )
 
-        # Create and execute agent via the engine
         agent = agent_engine.create_agent(agent_config)
         result = await agent.execute(input_data)
         return result
