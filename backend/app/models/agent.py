@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, Text, DateTime, JSON
 from sqlalchemy.sql import func
 from app.models.database import Base
 
+
 class Agent(Base):
     __tablename__ = "agents"
 

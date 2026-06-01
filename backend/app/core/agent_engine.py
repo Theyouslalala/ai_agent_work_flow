@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from app.core.llm_manager import llm_manager
 from loguru import logger
 
+
 class AgentType(str, Enum):
     """Agent 类型枚举"""
     LLM = "llm"
@@ -21,12 +22,14 @@ class AgentConfig(BaseModel):
     max_iterations: int = Field(10, gt=0, le=100)
     temperature: float = Field(0.7, ge=0.0, le=2.0)
 
+
 class AgentResult(BaseModel):
     """Agent 执行结果"""
     success: bool
     output: Any
     error: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
+
 
 class Agent:
     """Agent 基类"""
@@ -48,6 +51,7 @@ class Agent:
             AgentResult: 执行结果
         """
         raise NotImplementedError
+
 
 class LLMAgent(Agent):
     """基于 LLM 的 Agent"""
@@ -110,6 +114,7 @@ class ToolAgent(Agent):
             error=f"ToolAgent {self.name} is not yet implemented",
         )
 
+
 class CompositeAgent(Agent):
     """组合 Agent"""
 
@@ -157,6 +162,7 @@ _AGENT_REGISTRY: Dict[AgentType, type] = {
     AgentType.TOOL: ToolAgent,
     AgentType.COMPOSITE: CompositeAgent,
 }
+
 
 class AgentEngine:
     """Agent 引擎"""

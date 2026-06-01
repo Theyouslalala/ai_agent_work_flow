@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, Text, DateTime, JSON
 from sqlalchemy.sql import func
 from app.models.database import Base
 
+
 class PromptTemplate(Base):
     __tablename__ = "prompt_templates"
 

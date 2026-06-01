@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, DateTime, JSON
 from sqlalchemy.sql import func
 from app.models.database import Base
 
+
 class LLMConfig(Base):
     __tablename__ = "llm_configs"
 

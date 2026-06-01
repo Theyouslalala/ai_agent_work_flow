@@ -2,9 +2,11 @@ from typing import Optional, Dict, Any, List, TypedDict
 from app.config import settings
 from loguru import logger
 
+
 class ProviderConfig(TypedDict):
     """LLM 提供商配置"""
     models: List[str]
+
 
 class LLMManager:
     """LLM 管理器，负责管理多个 LLM 提供商"""

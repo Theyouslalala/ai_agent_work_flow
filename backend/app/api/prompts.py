@@ -6,6 +6,7 @@ from app.schemas.prompt import PromptCreate, PromptUpdate, PromptResponse, Promp
 
 router = APIRouter()
 
+
 @router.get("/", response_model=PromptList)
 def list_prompts(
     skip: int = Query(0, ge=0),

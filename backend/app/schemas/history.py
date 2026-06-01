@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 
+
 class HistoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -13,6 +14,7 @@ class HistoryResponse(BaseModel):
     error_message: Optional[str] = None
     started_at: datetime
     completed_at: Optional[datetime] = None
+
 
 class HistoryList(BaseModel):
     total: int

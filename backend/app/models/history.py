@@ -2,6 +2,7 @@ from sqlalchemy import Column, Integer, String, DateTime, JSON, ForeignKey, Text
 from sqlalchemy.sql import func
 from app.models.database import Base
 
+
 class ExecutionHistory(Base):
     __tablename__ = "execution_history"
 
