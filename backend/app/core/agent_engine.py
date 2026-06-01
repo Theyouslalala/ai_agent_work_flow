@@ -4,13 +4,11 @@ from pydantic import BaseModel, Field
 from app.core.llm_manager import llm_manager
 from loguru import logger
 
-
 class AgentType(str, Enum):
     """Agent 类型枚举"""
     LLM = "llm"
     TOOL = "tool"
     COMPOSITE = "composite"
-
 
 class AgentConfig(BaseModel):
     """Agent 配置"""
@@ -19,9 +17,9 @@ class AgentConfig(BaseModel):
     model: Optional[str] = None
     system_prompt: Optional[str] = None
     tools: Optional[List[str]] = None
+    sub_agents: Optional[List[str]] = None  # 子 Agent 名称列表
     max_iterations: int = Field(10, gt=0, le=100)
     temperature: float = Field(0.7, ge=0.0, le=2.0)
-
 
 class AgentResult(BaseModel):
     """Agent 执行结果"""
@@ -29,7 +27,6 @@ class AgentResult(BaseModel):
     output: Any
     error: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
-
 
 class Agent:
     """Agent 基类"""
@@ -40,9 +37,17 @@ class Agent:
         self.type = config.type
 
     async def execute(self, input_data: Any, **kwargs) -> AgentResult:
-        """执行 Agent"""
-        raise NotImplementedError
+        """
+        执行 Agent
 
+        Args:
+            input_data: 输入数据
+            **kwargs: 额外参数，如 provider
+
+        Returns:
+            AgentResult: 执行结果
+        """
+        raise NotImplementedError
 
 class LLMAgent(Agent):
     """基于 LLM 的 Agent"""
@@ -64,10 +69,13 @@ class LLMAgent(Agent):
                 messages.append({"role": "user", "content": input_data})
             elif isinstance(input_data, list):
                 messages.extend(input_data)
+            else:
+                logger.warning(f"Unsupported input type: {type(input_data)}, converting to string")
+                messages.append({"role": "user", "content": str(input_data)})
 
             # 调用 LLM
             provider = kwargs.get("provider", "openai")
-            model = self.config.model or "gpt-3.5-turbo"
+            model = self.config.model or "gpt-4o"
 
             response = await llm_manager.chat(
                 provider=provider,
@@ -89,18 +97,18 @@ class LLMAgent(Agent):
                 error=str(e),
             )
 
-
 class ToolAgent(Agent):
     """工具调用 Agent"""
 
     async def execute(self, input_data: Any, **kwargs) -> AgentResult:
         """执行工具 Agent"""
         # TODO: 实现工具调用逻辑
+        logger.warning(f"ToolAgent {self.name} execute called but not implemented")
         return AgentResult(
-            success=True,
-            output=f"Tool agent {self.name} executed with input: {input_data}",
+            success=False,
+            output=None,
+            error=f"ToolAgent {self.name} is not yet implemented",
         )
-
 
 class CompositeAgent(Agent):
     """组合 Agent"""
@@ -111,6 +119,14 @@ class CompositeAgent(Agent):
 
     async def execute(self, input_data: Any, **kwargs) -> AgentResult:
         """执行组合 Agent"""
+        if not self.sub_agents:
+            logger.warning(f"CompositeAgent {self.name} has no sub-agents")
+            return AgentResult(
+                success=False,
+                output=None,
+                error=f"CompositeAgent {self.name} has no sub-agents configured",
+            )
+
         try:
             results = []
             current_input = input_data
@@ -135,6 +151,12 @@ class CompositeAgent(Agent):
                 error=str(e),
             )
 
+# Agent 注册表
+_AGENT_REGISTRY: Dict[AgentType, type] = {
+    AgentType.LLM: LLMAgent,
+    AgentType.TOOL: ToolAgent,
+    AgentType.COMPOSITE: CompositeAgent,
+}
 
 class AgentEngine:
     """Agent 引擎"""
@@ -144,14 +166,23 @@ class AgentEngine:
 
     def create_agent(self, config: AgentConfig) -> Agent:
         """创建 Agent"""
-        if config.type == AgentType.LLM:
-            agent = LLMAgent(config)
-        elif config.type == AgentType.TOOL:
-            agent = ToolAgent(config)
-        elif config.type == AgentType.COMPOSITE:
-            agent = CompositeAgent(config, [])
-        else:
+        agent_class = _AGENT_REGISTRY.get(config.type)
+        if agent_class is None:
             raise ValueError(f"Unknown agent type: {config.type}")
+
+        # 对于 CompositeAgent，解析子 Agent
+        if config.type == AgentType.COMPOSITE:
+            sub_agents = []
+            if config.sub_agents:
+                for sub_agent_name in config.sub_agents:
+                    sub_agent = self.get_agent(sub_agent_name)
+                    if sub_agent:
+                        sub_agents.append(sub_agent)
+                    else:
+                        logger.warning(f"Sub-agent {sub_agent_name} not found")
+            agent = CompositeAgent(config, sub_agents)
+        else:
+            agent = agent_class(config)
 
         self.agents[config.name] = agent
         return agent
@@ -170,7 +201,6 @@ class AgentEngine:
                 error=f"Agent {name} not found",
             )
         return await agent.execute(input_data, **kwargs)
-
 
 # 全局 Agent 引擎实例
 agent_engine = AgentEngine()
