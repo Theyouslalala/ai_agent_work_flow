@@ -1,7 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Dict, Any, List
 from datetime import datetime
-
 
 class LLMConfigCreate(BaseModel):
     provider: str = Field(..., pattern="^(openai|anthropic|local)$")
@@ -9,37 +8,30 @@ class LLMConfigCreate(BaseModel):
     api_key: Optional[str] = None
     config: Optional[Dict[str, Any]] = None
 
-
 class LLMConfigUpdate(BaseModel):
     provider: Optional[str] = Field(None, pattern="^(openai|anthropic|local)$")
     model: Optional[str] = Field(None, min_length=1, max_length=100)
     api_key: Optional[str] = None
     config: Optional[Dict[str, Any]] = None
 
-
 class LLMConfigResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     provider: str
     model: str
-    api_key: Optional[str] = None
-    config: Optional[Dict[str, Any]]
+    config: Optional[Dict[str, Any]] = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
-
 
 class LLMConfigList(BaseModel):
     total: int
     items: List[LLMConfigResponse]
 
-
 class LLMChatRequest(BaseModel):
     model: str
     messages: List[Dict[str, str]]
-    temperature: float = 0.7
+    temperature: float = Field(0.7, ge=0.0, le=2.0)
     max_tokens: Optional[int] = None
-
 
 class LLMChatResponse(BaseModel):
     content: str
