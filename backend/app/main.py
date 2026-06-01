@@ -1,6 +1,7 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from app.config import settings
 from app.models.database import engine, Base
@@ -39,6 +40,11 @@ app.include_router(agents.router, prefix="/api/agents", tags=["agents"])
 app.include_router(llm.router, prefix="/api/llm", tags=["llm"])
 app.include_router(prompts.router, prefix="/api/prompts", tags=["prompts"])
 app.include_router(history.router, prefix="/api/history", tags=["history"])
+
+# 静态文件服务（生产环境）
+frontend_dist = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend", "dist")
+if os.path.exists(frontend_dist):
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True))
 
 
 @app.get("/")
