@@ -41,3 +41,15 @@ Thumbs.db
 
 # Data
 data/
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Type checking
+.mypy_cache/
+
+# Environment variants
+.env.*
+!.env.example
