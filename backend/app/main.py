@@ -1,26 +1,36 @@
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 from app.config import settings
 from app.models.database import engine, Base
 from app.api import workflows, agents, llm, prompts, history
 
-# 创建数据库表
-Base.metadata.create_all(bind=engine)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 启动时创建数据库表
+    os.makedirs("data", exist_ok=True)
+    Base.metadata.create_all(bind=engine)
+    yield
+    # 关闭时清理
+
 
 # 创建 FastAPI 应用
 app = FastAPI(
     title="AI Agent Workflow Platform",
     description="AI Agent 工作流平台 API",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # 配置 CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 # 注册路由

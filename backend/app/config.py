@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings
-from typing import Optional
+from typing import Optional, List
 import os
 
 
@@ -12,12 +12,15 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: Optional[str] = None
 
     # 应用配置
-    SECRET_KEY: str = "your-secret-key-change-in-production"
-    DEBUG: bool = True
+    SECRET_KEY: str = ""  # 必须在 .env 中设置
+    DEBUG: bool = False  # 默认关闭，开发环境通过 .env 开启
 
     # 服务器配置
     HOST: str = "0.0.0.0"
     PORT: int = 8000
+
+    # CORS 配置
+    CORS_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     class Config:
         env_file = ".env"
@@ -25,6 +28,3 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-
-# 确保数据目录存在
-os.makedirs("data", exist_ok=True)
