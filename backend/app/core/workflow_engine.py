@@ -3,7 +3,6 @@ from enum import Enum
 from pydantic import BaseModel, Field, ConfigDict
 from app.core.agent_engine import agent_engine, AgentConfig, AgentType, AgentResult
 from loguru import logger
-import asyncio
 
 
 class NodeType(str, Enum):
@@ -76,23 +75,35 @@ class WorkflowEngine:
         self.definitions[workflow_id] = WorkflowDefinition(**definition)
 
     def _build_graph(self, definition: WorkflowDefinition) -> Dict[str, List[str]]:
-        """构建执行图"""
+        """构建执行图（正向邻接表）"""
         graph = {node.id: [] for node in definition.nodes}
         for edge in definition.edges:
             graph[edge.source].append(edge.target)
         return graph
 
+    def _build_reverse_graph(self, definition: WorkflowDefinition) -> Dict[str, List[str]]:
+        """构建反向图（用于查找节点的前驱）"""
+        reverse_graph: Dict[str, List[str]] = {node.id: [] for node in definition.nodes}
+        for edge in definition.edges:
+            reverse_graph[edge.target].append(edge.source)
+        return reverse_graph
+
     def _get_execution_order(self, graph: Dict[str, List[str]]) -> List[str]:
-        """获取执行顺序（拓扑排序）"""
+        """获取执行顺序（拓扑排序，带环检测）"""
         visited: Set[str] = set()
+        in_stack: Set[str] = set()
         order: List[str] = []
 
         def dfs(node: str):
+            if node in in_stack:
+                raise ValueError(f"工作流中存在循环: 节点 {node}")
             if node in visited:
                 return
-            visited.add(node)
+            in_stack.add(node)
             for neighbor in graph.get(node, []):
                 dfs(neighbor)
+            in_stack.discard(node)
+            visited.add(node)
             order.append(node)
 
         for node in graph:
@@ -173,7 +184,7 @@ class WorkflowEngine:
                     error=f"Unknown node type: {node.type}",
                 )
         except Exception as e:
-            logger.error(f"Node execution failed: {e}")
+            logger.error(f"Node execution failed: {e}", exc_info=True)
             return NodeResult(
                 node_id=node.id,
                 success=False,
@@ -197,21 +208,35 @@ class WorkflowEngine:
 
         definition = self.definitions[workflow_id]
         graph = self._build_graph(definition)
+        reverse_graph = self._build_reverse_graph(definition)
         execution_order = self._get_execution_order(graph)
 
         # 创建节点映射
         nodes_map = {node.id: node for node in definition.nodes}
 
-        # 执行节点
+        # 执行节点，按节点 ID 收集输出
         results: Dict[str, NodeResult] = {}
-        current_data = input_data
 
         for node_id in execution_order:
             node = nodes_map.get(node_id)
             if node is None:
                 continue
 
-            result = await self._execute_node(node, current_data)
+            # 收集前驱节点的输出作为输入
+            predecessors = reverse_graph.get(node_id, [])
+            if predecessors:
+                # Fan-in: 将所有前驱输出合并为列表传递
+                predecessor_outputs = [
+                    results[pred].output
+                    for pred in predecessors
+                    if pred in results and results[pred].success
+                ]
+                node_input = predecessor_outputs if len(predecessor_outputs) > 1 else (predecessor_outputs[0] if predecessor_outputs else input_data)
+            else:
+                # 起始节点使用工作流输入
+                node_input = input_data
+
+            result = await self._execute_node(node, node_input)
             results[node_id] = result
 
             if not result.success:
@@ -222,12 +247,17 @@ class WorkflowEngine:
                     error=result.error,
                 )
 
-            current_data = result.output
+        # 最终输出：找到没有后继的节点（终节点）的输出
+        terminal_nodes = [n.id for n in definition.nodes if not graph.get(n.id)]
+        if terminal_nodes and terminal_nodes[0] in results:
+            final_output = results[terminal_nodes[0]].output
+        else:
+            final_output = None
 
         return WorkflowResult(
             success=True,
             results=results,
-            final_output=current_data,
+            final_output=final_output,
         )
 
 
